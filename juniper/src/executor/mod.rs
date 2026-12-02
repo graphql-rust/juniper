@@ -1,16 +1,11 @@
 //! Resolve the document to values
 
 use std::{
-    borrow::Cow,
-    cmp::Ordering,
-    collections::HashMap,
-    fmt::{Debug, Display},
-    mem,
-    pin::Pin,
-    sync::RwLock,
+    borrow::Cow, cmp::Ordering, collections::HashMap, fmt::Debug, mem, pin::Pin, sync::RwLock,
 };
 
 use arcstr::ArcStr;
+use derive_more::with_trait::{Display, From};
 use fnv::FnvHashMap;
 use futures::Stream;
 
@@ -54,7 +49,7 @@ mod validated_operation;
 /// faster than the default SipHash.
 pub(crate) type Fragments<'a, S> = foldhash::HashMap<&'a str, Fragment<'a, S>>;
 
-/// Path from the root of an operation to the current field of an [`Executor`].
+/// Path from the root of an operation to the current field or list item of an [`Executor`].
 ///
 /// Execution errors take their path and location from the field path. A field path borrows the
 /// path of the parent [`Executor`], so a sub-executor does not allocate.
@@ -63,18 +58,24 @@ pub(crate) enum FieldPath<'r, 'a> {
     /// Root of the operation at the location of the operation.
     Root(SourcePosition),
 
-    /// Field under the path of its parent field.
+    /// Field under the path of its parent.
     Field {
         response_name: &'a str,
         location: SourcePosition,
         parent: &'r FieldPath<'r, 'a>,
     },
 
-    /// Response names from the root to the field, and the location of the field.
+    /// List item at `index` under the path of its parent.
+    Index {
+        index: usize,
+        parent: &'r FieldPath<'r, 'a>,
+    },
+
+    /// Path segments from the root to the field, and the location of the field.
     ///
     /// An [`OwnedExecutor`] has no parent [`Executor`] to borrow a path from, so it stores the
-    /// response names itself.
-    Owned(&'r [&'a str], SourcePosition),
+    /// path segments itself.
+    Owned(&'r [PathSegment], SourcePosition),
 }
 
 /// Query execution engine
@@ -115,6 +116,54 @@ impl<CtxT, S> Clone for Executor<'_, '_, CtxT, S> {
 
 impl<CtxT, S> Copy for Executor<'_, '_, CtxT, S> {}
 
+/// Segment of the response path to a field or list item in an [`ExecutionError`].
+///
+/// See <https://spec.graphql.org/September2025#sec-Errors.Error-Result-Format>.
+#[derive(Clone, Debug, Display, Eq, From, Hash, Ord, PartialEq, PartialOrd)]
+pub enum PathSegment {
+    /// Response name of a field.
+    Field(String),
+
+    /// Zero-based index of an item in a list.
+    Index(usize),
+}
+
+impl From<&str> for PathSegment {
+    fn from(s: &str) -> Self {
+        Self::Field(s.into())
+    }
+}
+
+impl From<&&str> for PathSegment {
+    fn from(s: &&str) -> Self {
+        Self::Field((*s).into())
+    }
+}
+
+impl From<&PathSegment> for PathSegment {
+    fn from(segment: &PathSegment) -> Self {
+        segment.clone()
+    }
+}
+
+impl PartialEq<str> for PathSegment {
+    fn eq(&self, other: &str) -> bool {
+        matches!(self, Self::Field(field) if field == other)
+    }
+}
+
+impl PartialEq<&str> for PathSegment {
+    fn eq(&self, other: &&str) -> bool {
+        self == *other
+    }
+}
+
+impl PartialEq<usize> for PathSegment {
+    fn eq(&self, other: &usize) -> bool {
+        matches!(self, Self::Index(index) if index == other)
+    }
+}
+
 /// Error type for errors that occur during query execution
 ///
 /// All execution errors contain the source position in the query of the field
@@ -122,7 +171,7 @@ impl<CtxT, S> Copy for Executor<'_, '_, CtxT, S> {}
 #[derive(Clone, Debug, PartialEq)]
 pub struct ExecutionError<S> {
     location: SourcePosition,
-    path: Vec<String>,
+    path: Vec<PathSegment>,
     error: FieldError<S>,
 }
 
@@ -562,7 +611,7 @@ where
     /// If the field fails to resolve, `null` will be returned.
     pub fn resolve_into_value<T>(&self, info: &T::TypeInfo, value: &T) -> Value<S>
     where
-        T: GraphQLValue<S, Context = CtxT>,
+        T: GraphQLValue<S, Context = CtxT> + ?Sized,
     {
         self.resolve(info, value).unwrap_or_else(|e| {
             self.push_error(e);
@@ -628,6 +677,29 @@ where
             field_path: FieldPath::Field {
                 response_name: field_alias,
                 location,
+                parent: &self.field_path,
+            },
+            serial: false,
+        }
+    }
+
+    /// Creates an [`Executor`] for the item at `index` of a list with the `item_type`.
+    pub(crate) fn item_sub_executor<'s>(
+        &'s self,
+        index: usize,
+        item_type: TypeType<'a, S>,
+    ) -> Executor<'s, 'a, CtxT, S> {
+        Executor {
+            fragments: self.fragments,
+            variables: self.variables,
+            current_selection_set: self.current_selection_set,
+            parent_selection_set: self.parent_selection_set,
+            current_type: item_type,
+            schema: self.schema,
+            context: self.context,
+            errors: self.errors,
+            field_path: FieldPath::Index {
+                index,
                 parent: &self.field_path,
             },
             serial: false,
@@ -816,8 +888,6 @@ where
     /// in OwnedExecutor as existing errors will be returned in
     /// `execute_query`/`execute_mutation`/`resolve_into_stream`/etc.
     pub fn as_owned_executor(&self) -> OwnedExecutor<'a, CtxT, S> {
-        let mut field_path = Vec::new();
-        self.field_path.collect_response_names(&mut field_path);
         OwnedExecutor {
             fragments: self.fragments.clone(),
             variables: self.variables.clone(),
@@ -827,15 +897,15 @@ where
             schema: self.schema,
             context: self.context,
             errors: RwLock::new(vec![]),
-            field_path,
+            field_path: self.field_path.construct_path(),
             location: *self.location(),
         }
     }
 }
 
-impl<'a> FieldPath<'_, 'a> {
-    /// Appends the response names from the root to this field to `names`.
-    fn collect_response_names(&self, names: &mut Vec<&'a str>) {
+impl FieldPath<'_, '_> {
+    /// Appends the path segments from the root to this field or list item to `segments`.
+    fn collect_segments(&self, segments: &mut Vec<PathSegment>) {
         match self {
             Self::Root(_) => {}
             Self::Field {
@@ -843,26 +913,34 @@ impl<'a> FieldPath<'_, 'a> {
                 parent,
                 ..
             } => {
-                parent.collect_response_names(names);
-                names.push(response_name);
+                parent.collect_segments(segments);
+                segments.push(PathSegment::Field((*response_name).into()));
             }
-            Self::Owned(path, _) => names.extend_from_slice(path),
+            Self::Index { index, parent } => {
+                parent.collect_segments(segments);
+                segments.push(PathSegment::Index(*index));
+            }
+            Self::Owned(path, _) => segments.extend_from_slice(path),
         }
     }
 
-    /// Returns the response names from the root to this field.
-    fn construct_path(&self) -> Vec<String> {
-        let mut names = Vec::new();
-        self.collect_response_names(&mut names);
-        names.into_iter().map(Into::into).collect()
+    /// Returns the path segments from the root to this field or list item.
+    fn construct_path(&self) -> Vec<PathSegment> {
+        let mut segments = Vec::new();
+        self.collect_segments(&mut segments);
+        segments
     }
 
     /// Returns the response name of this field, or [`None`] for the root.
-    fn response_name(&self) -> Option<&'a str> {
+    fn response_name(&self) -> Option<&str> {
         match self {
             Self::Root(_) => None,
             Self::Field { response_name, .. } => Some(response_name),
-            Self::Owned(path, _) => path.last().copied(),
+            Self::Index { parent, .. } => parent.response_name(),
+            Self::Owned(path, _) => path.iter().rev().find_map(|segment| match segment {
+                PathSegment::Field(name) => Some(name.as_str()),
+                PathSegment::Index(_) => None,
+            }),
         }
     }
 
@@ -871,16 +949,24 @@ impl<'a> FieldPath<'_, 'a> {
             Self::Root(location) | Self::Field { location, .. } | Self::Owned(_, location) => {
                 location
             }
+            Self::Index { parent, .. } => parent.location(),
         }
     }
 }
 
 impl<S> ExecutionError<S> {
     #[doc(hidden)]
-    pub fn new(location: SourcePosition, path: &[&str], error: FieldError<S>) -> ExecutionError<S> {
+    pub fn new<P>(
+        location: SourcePosition,
+        path: impl IntoIterator<Item = P>,
+        error: FieldError<S>,
+    ) -> ExecutionError<S>
+    where
+        P: Into<PathSegment>,
+    {
         ExecutionError {
             location,
-            path: path.iter().map(|s| (*s).into()).collect(),
+            path: path.into_iter().map(Into::into).collect(),
             error,
         }
     }
@@ -895,8 +981,8 @@ impl<S> ExecutionError<S> {
         &self.location
     }
 
-    /// The path of fields leading to the field that generated this error
-    pub fn path(&self) -> &[String] {
+    /// The path of fields and list indices leading to the field that generated this error
+    pub fn path(&self) -> &[PathSegment] {
         &self.path
     }
 }

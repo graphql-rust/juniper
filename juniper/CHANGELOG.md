@@ -21,11 +21,13 @@ All user visible changes to `juniper` crate will be documented in this file. Thi
 - Changed `GraphQLValueAsync::resolve_field_async()` to take its `arguments` and `executor` by value. ([#1418])
 - Asynchronous execution calls `GraphQLValue::resolve()` instead of `GraphQLValueAsync::resolve_async()` for values of scalars, enums, and types that resolve without awaiting. ([#1419])
 - Changed `DefaultScalarValue::String` to contain a `CompactString` instead of a `String`. ([#1420])
+- Changed `ExecutionError::path()` to return `&[PathSegment]` instead of `&[String]`. ([#491])
 
 ### Added
 
 - `meta::Field::synchronous()` method. It marks a field with a synchronous resolver, so asynchronous execution resolves the field without a future. ([#1419])
 - `Clone` and `Copy` implementations for `Executor`. ([#1418])
+- `PathSegment` enum for field names and list indices in `ExecutionError::path()`. ([#491])
 
 ### Changed
 
@@ -35,7 +37,9 @@ All user visible changes to `juniper` crate will be documented in this file. Thi
 ### Fixed
 
 - Incorrect order of a `__typename` field after a pending field in asynchronous execution. ([#1418])
+- Missing list indices in `ExecutionError::path()` for errors occurring inside lists, and incorrect null propagation in nested lists. ([#491])
 
+[#491]: /../../issues/491
 [#1415]: /../../pull/1415
 [#1416]: /../../pull/1416
 [#1417]: /../../pull/1417
