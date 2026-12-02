@@ -10,10 +10,19 @@ use serde::{
 use crate::{
     DefaultScalarValue, GraphQLError, Object, Value,
     ast::{InputValue, OperationType},
-    executor::ExecutionError,
+    executor::{ExecutionError, PathSegment},
     parser::{ParseError, SourcePosition, Spanning},
     validation::RuleError,
 };
+
+impl Serialize for PathSegment {
+    fn serialize<S: Serializer>(&self, ser: S) -> Result<S::Ok, S::Error> {
+        match self {
+            Self::Field(field) => field.serialize(ser),
+            Self::Index(index) => index.serialize(ser),
+        }
+    }
+}
 
 impl<T: Serialize> Serialize for ExecutionError<T> {
     fn serialize<S: Serializer>(&self, ser: S) -> Result<S::Ok, S::Error> {
@@ -355,9 +364,9 @@ impl<'de> Deserialize<'de> for DefaultScalarValue {
 mod tests {
     use serde_json::{from_str, to_string};
 
-    use crate::{DefaultScalarValue, FieldError, InputValue, graphql};
+    use crate::{DefaultScalarValue, FieldError, InputValue, PathSegment, graphql};
 
-    use super::{ExecutionError, GraphQLError};
+    use super::{ExecutionError, GraphQLError, SourcePosition};
 
     #[test]
     fn int() {
@@ -396,6 +405,19 @@ mod tests {
             ))
             .unwrap(),
             r#"{"message":"foo error","locations":[{"line":1,"column":1}],"path":[],"extensions":{"foo":"bar"}}"#,
+        );
+    }
+
+    #[test]
+    fn error_path_segments() {
+        let err = ExecutionError::new(
+            SourcePosition::new(4, 1, 2),
+            [PathSegment::from("human"), 1.into(), "name".into()],
+            FieldError::<DefaultScalarValue>::new("DENIED", graphql::value!(null)),
+        );
+        assert_eq!(
+            to_string(&err).unwrap(),
+            r#"{"message":"DENIED","locations":[{"line":2,"column":3}],"path":["human",1,"name"]}"#,
         );
     }
 }

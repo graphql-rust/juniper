@@ -2,7 +2,7 @@ use std::sync::RwLock;
 
 use crate::{
     ExecutionError, Executor, Selection, Variables,
-    executor::{FieldPath, Fragments},
+    executor::{FieldPath, Fragments, PathSegment},
     parser::SourcePosition,
     schema::model::{SchemaType, TypeType},
 };
@@ -19,8 +19,8 @@ pub struct OwnedExecutor<'a, CtxT, S> {
     pub(super) context: &'a CtxT,
     pub(super) errors: RwLock<Vec<ExecutionError<S>>>,
 
-    /// Response names from the root of the operation to the current field.
-    pub(super) field_path: Vec<&'a str>,
+    /// Path segments from the root of the operation to the current field.
+    pub(super) field_path: Vec<PathSegment>,
 
     /// Location of the current field.
     pub(super) location: SourcePosition,

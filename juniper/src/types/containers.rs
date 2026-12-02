@@ -528,20 +528,20 @@ where
     I: Iterator<Item = &'t T> + ExactSizeIterator,
     T: GraphQLValue<S> + ?Sized + 't,
 {
-    let stop_on_null = executor
+    let item_type = executor
         .current_type()
         .list_contents()
-        .expect("Current type is not a list type")
-        .is_non_null();
+        .expect("Current type is not a list type");
+    let stop_on_null = item_type.is_non_null();
     let mut result = Vec::with_capacity(iter.len());
 
-    for o in iter {
-        let val = executor.resolve(info, o)?;
+    for (index, o) in iter.enumerate() {
+        let sub_exec = executor.item_sub_executor(index, item_type);
+        let val = sub_exec.resolve_into_value(info, o);
         if stop_on_null && val.is_null() {
             return Ok(val);
-        } else {
-            result.push(val)
         }
+        result.push(val);
     }
 
     Ok(Value::list(result))
@@ -563,14 +563,21 @@ where
     T::Context: Sync,
     S: ScalarValue + Send + Sync,
 {
-    let stop_on_null = executor
+    if items.len() == 0 {
+        return Ok(Value::list(Vec::new()));
+    }
+
+    let item_type = executor
         .current_type()
         .list_contents()
-        .expect("Current type is not a list type")
-        .is_non_null();
-    let value_or_null = |result: ExecutionResult<S>| {
+        .expect("Current type is not a list type");
+    let stop_on_null = item_type.is_non_null();
+    let executors = (0..items.len())
+        .map(|index| executor.item_sub_executor(index, item_type))
+        .collect::<Vec<_>>();
+    let value_or_null = |sub_exec: &Executor<'_, '_, T::Context, S>, result: ExecutionResult<S>| {
         result.unwrap_or_else(|error| {
-            executor.push_error(error);
+            sub_exec.push_error(error);
             Value::null()
         })
     };
@@ -578,11 +585,11 @@ where
     let mut values = Vec::with_capacity(items.len());
     let mut pending = FuturesUnordered::new();
     let mut has_null_item = false;
-    for item in items {
-        let mut future = item.resolve_async(info, executor.current_selection_set(), executor);
+    for (item, sub_exec) in items.zip(&executors) {
+        let mut future = item.resolve_async(info, sub_exec.current_selection_set(), sub_exec);
         match poll_once(&mut future).await {
             Poll::Ready(result) => {
-                let value = value_or_null(result);
+                let value = value_or_null(sub_exec, result);
                 if stop_on_null && value.is_null() {
                     // A `null` item makes the whole list `null`, so the remaining items do not
                     // start.
@@ -594,12 +601,12 @@ where
             Poll::Pending => {
                 let index = values.len();
                 values.push(Value::null());
-                pending.push(async move { (index, future.await) });
+                pending.push(async move { (index, sub_exec, future.await) });
             }
         }
     }
-    while let Some((index, result)) = pending.next().await {
-        let value = value_or_null(result);
+    while let Some((index, sub_exec, result)) = pending.next().await {
+        let value = value_or_null(sub_exec, result);
         has_null_item |= stop_on_null && value.is_null();
         values[index] = value;
     }

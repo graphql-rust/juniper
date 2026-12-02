@@ -922,7 +922,7 @@ mod dynamic_context_switching {
 
 mod propagates_errors_to_nullable_fields {
     use crate::{
-        executor::{ExecutionError, FieldError, FieldResult, IntoFieldError},
+        executor::{ExecutionError, FieldError, FieldResult, IntoFieldError, PathSegment},
         graphql, graphql_object,
         parser::SourcePosition,
         schema::model::RootNode,
@@ -1880,7 +1880,11 @@ mod propagates_errors_to_nullable_fields {
                 errs,
                 vec![ExecutionError::new(
                     SourcePosition::new(11, 0, 11),
-                    &["inners", "nonNullableErrorField"],
+                    [
+                        PathSegment::from("inners"),
+                        0.into(),
+                        "nonNullableErrorField".into(),
+                    ],
                     FieldError::new("Error for nonNullableErrorField", graphql::value!(null)),
                 )],
             );
@@ -1911,27 +1915,47 @@ mod propagates_errors_to_nullable_fields {
                 vec![
                     ExecutionError::new(
                         SourcePosition::new(19, 0, 19),
-                        &["nullableInners", "nonNullableErrorField"],
+                        [
+                            PathSegment::from("nullableInners"),
+                            0.into(),
+                            "nonNullableErrorField".into(),
+                        ],
                         FieldError::new("Error for nonNullableErrorField", graphql::value!(null)),
                     ),
                     ExecutionError::new(
                         SourcePosition::new(19, 0, 19),
-                        &["nullableInners", "nonNullableErrorField"],
+                        [
+                            PathSegment::from("nullableInners"),
+                            1.into(),
+                            "nonNullableErrorField".into(),
+                        ],
                         FieldError::new("Error for nonNullableErrorField", graphql::value!(null)),
                     ),
                     ExecutionError::new(
                         SourcePosition::new(19, 0, 19),
-                        &["nullableInners", "nonNullableErrorField"],
+                        [
+                            PathSegment::from("nullableInners"),
+                            2.into(),
+                            "nonNullableErrorField".into(),
+                        ],
                         FieldError::new("Error for nonNullableErrorField", graphql::value!(null)),
                     ),
                     ExecutionError::new(
                         SourcePosition::new(19, 0, 19),
-                        &["nullableInners", "nonNullableErrorField"],
+                        [
+                            PathSegment::from("nullableInners"),
+                            3.into(),
+                            "nonNullableErrorField".into(),
+                        ],
                         FieldError::new("Error for nonNullableErrorField", graphql::value!(null)),
                     ),
                     ExecutionError::new(
                         SourcePosition::new(19, 0, 19),
-                        &["nullableInners", "nonNullableErrorField"],
+                        [
+                            PathSegment::from("nullableInners"),
+                            4.into(),
+                            "nonNullableErrorField".into(),
+                        ],
                         FieldError::new("Error for nonNullableErrorField", graphql::value!(null)),
                     ),
                 ],

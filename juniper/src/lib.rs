@@ -80,7 +80,7 @@ pub use crate::{
         Applies, Context, ExecutionError, ExecutionResult, Executor, FieldError, FieldResult,
         FromContext, IntoFieldError, IntoResolvable, LookAheadArgument, LookAheadChildren,
         LookAheadList, LookAheadObject, LookAheadSelection, LookAheadValue, OwnedExecutor,
-        Registry, ValidatedOperation, ValuesStream, Variables,
+        PathSegment, Registry, ValidatedOperation, ValuesStream, Variables,
     },
     introspection::IntrospectionFormat,
     macros::helper::subscription::{ExtractTypeFromStream, IntoFieldResult},
