@@ -290,7 +290,7 @@ where
         if let Some(sel) = selection_set {
             let mut res = Object::with_capacity(sel.len());
             Ok(
-                if resolve_selection_set_into(self, info, sel, executor, &mut res) {
+                if resolve_selection_set_into(&self, info, sel, executor, &mut res) {
                     Value::Object(res)
                 } else {
                     Value::null()
@@ -412,15 +412,14 @@ where
 /// field's/fragment's sub executor.
 ///
 /// Returns false if any errors occurred and true otherwise.
-pub(crate) fn resolve_selection_set_into<T, S>(
-    instance: &T,
-    info: &T::TypeInfo,
+pub(crate) fn resolve_selection_set_into<CtxT, TI, S>(
+    instance: &dyn GraphQLValue<S, Context = CtxT, TypeInfo = TI>,
+    info: &TI,
     selection_set: &[Selection<S>],
-    executor: &Executor<T::Context, S>,
+    executor: &Executor<CtxT, S>,
     result: &mut Object<S>,
 ) -> bool
 where
-    T: GraphQLValue<S> + ?Sized,
     S: ScalarValue,
 {
     let meta_type = executor

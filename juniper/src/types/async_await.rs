@@ -119,7 +119,7 @@ where
     ) -> BoxFuture<'a, ExecutionResult<S>> {
         if let Some(sel) = selection_set {
             Box::pin(async move {
-                Ok(resolve_selection_set_into_async(self, info, sel, executor).await)
+                Ok(resolve_selection_set_into_async(&self, info, sel, executor).await)
             })
         } else {
             panic!(
@@ -150,20 +150,29 @@ where
 {
 }
 
+/// [`GraphQLValueAsync`] trait object, through which the executor resolves the selection sets of
+/// [objects][3].
+///
+/// The compiler instantiates the resolution of selection sets once per context, type info and
+/// scalar value type, and not once per [object][3] type.
+///
+/// [3]: https://spec.graphql.org/October2021#sec-Objects
+type DynGraphQLValueAsync<'a, CtxT, TI, S> =
+    dyn GraphQLValueAsync<S, Context = CtxT, TypeInfo = TI> + 'a;
+
 /// Boxes the future of [`resolve_selection_set_into_async()`].
 ///
 /// An inline fragment without a type condition resolves its selection set on the same instance.
 /// The future of a selection set then contains itself, so the inner future needs a box.
-fn resolve_selection_set_into_async_boxed<'a, 'e, T, S>(
-    instance: &'a T,
-    info: &'a T::TypeInfo,
+fn resolve_selection_set_into_async_boxed<'a, 'e, CtxT, TI, S>(
+    instance: &'a DynGraphQLValueAsync<'a, CtxT, TI, S>,
+    info: &'a TI,
     selection_set: &'e [Selection<'e, S>],
-    executor: &'e Executor<'e, 'e, T::Context, S>,
+    executor: &'e Executor<'e, 'e, CtxT, S>,
 ) -> BoxFuture<'a, Value<S>>
 where
-    T: GraphQLValueAsync<S> + ?Sized,
-    T::TypeInfo: Sync,
-    T::Context: Sync,
+    TI: Sync,
+    CtxT: Sync,
     S: ScalarValue + Send + Sync,
     'e: 'a,
 {
@@ -350,16 +359,15 @@ pub(crate) async fn poll_once<F: Future + Unpin>(future: &mut F) -> Poll<F::Outp
 /// Resolves the `selection_set` on the `instance` into an object.
 ///
 /// Returns `null` if a non-`null` field has no value.
-async fn resolve_selection_set_into_async<'a, T, S>(
-    instance: &'a T,
-    info: &'a T::TypeInfo,
+async fn resolve_selection_set_into_async<'a, CtxT, TI, S>(
+    instance: &'a DynGraphQLValueAsync<'a, CtxT, TI, S>,
+    info: &'a TI,
     selection_set: &'a [Selection<'a, S>],
-    executor: &'a Executor<'a, 'a, T::Context, S>,
+    executor: &'a Executor<'a, 'a, CtxT, S>,
 ) -> Value<S>
 where
-    T: GraphQLValueAsync<S> + ?Sized,
-    T::TypeInfo: Sync,
-    T::Context: Sync,
+    TI: Sync,
+    CtxT: Sync,
     S: ScalarValue + Send + Sync,
 {
     let mut object = PartialObject::with_capacity(selection_set.len());
@@ -574,18 +582,17 @@ where
 /// Pushes the error of a failed resolution at the `location` to the `executor`.
 ///
 /// Returns [`None`] if the fragment makes the parent object `null`.
-async fn resolve_fragment<'a, T, S>(
-    instance: &'a T,
-    info: &'a T::TypeInfo,
+async fn resolve_fragment<'a, CtxT, TI, S>(
+    instance: &'a DynGraphQLValueAsync<'a, CtxT, TI, S>,
+    info: &'a TI,
     concrete_type_name: &str,
     selection_set: &'a [Selection<'a, S>],
-    executor: &'a Executor<'a, 'a, T::Context, S>,
+    executor: &'a Executor<'a, 'a, CtxT, S>,
     location: SourcePosition,
 ) -> Option<Object<S>>
 where
-    T: GraphQLValueAsync<S> + ?Sized,
-    T::TypeInfo: Sync,
-    T::Context: Sync,
+    TI: Sync,
+    CtxT: Sync,
     S: ScalarValue + Send + Sync,
 {
     match instance
