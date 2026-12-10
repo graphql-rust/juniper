@@ -5,8 +5,7 @@
 pub mod attr;
 pub mod derive;
 
-use std::collections::HashSet;
-
+use indexmap::IndexSet;
 use proc_macro2::TokenStream;
 use quote::{ToTokens, format_ident, quote, quote_spanned};
 use syn::{
@@ -84,14 +83,14 @@ struct Attr {
     ///
     /// [1]: https://spec.graphql.org/October2021#sec-Interfaces
     /// [2]: https://spec.graphql.org/October2021#sec-Objects
-    implemented_for: HashSet<SpanContainer<syn::TypePath>>,
+    implemented_for: IndexSet<SpanContainer<syn::TypePath>>,
 
     /// Explicitly specified [GraphQL interfaces, implemented][1] by this
     /// [GraphQL interface][0].
     ///
     /// [0]: https://spec.graphql.org/October2021#sec-Interfaces
     /// [1]: https://spec.graphql.org/October2021#sel-GAHbhBDABAB_E-0b
-    implements: HashSet<SpanContainer<syn::TypePath>>,
+    implements: IndexSet<SpanContainer<syn::TypePath>>,
 
     /// Explicitly specified type of [`Context`] to use for resolving this
     /// [GraphQL interface][1] type with.

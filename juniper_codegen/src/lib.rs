@@ -40,14 +40,14 @@ macro_rules! try_merge_opt {
 //         doesn't allow to export `macro_rules!` macros from a `proc-macro` crate type currently,
 //         and so we cannot move the definition into a sub-module and use the `#[macro_export]`
 //         attribute.
-/// Attempts to merge a [`HashMap`] `$field` of a `$self` struct with the same `$field` of
-/// `$another` struct. If some [`HashMap`] entries are duplicated, then throws a duplication error
+/// Attempts to merge an [`IndexMap`] `$field` of a `$self` struct with the same `$field` of
+/// `$another` struct. If some [`IndexMap`] entries are duplicated, then throws a duplication error
 /// with a [`Span`] related to the `$another` struct (a later one).
 ///
 /// The type of [`Span`] may be explicitly specified as one of the [`SpanContainer`] methods.
 /// By default, [`SpanContainer::span_ident`] is used.
 ///
-/// [`HashMap`]: std::collections::HashMap
+/// [`IndexMap`]: indexmap::IndexMap
 /// [`Span`]: proc_macro2::Span
 /// [`SpanContainer`]: crate::common::SpanContainer
 /// [`SpanContainer::span_ident`]: crate::common::SpanContainer::span_ident
@@ -73,14 +73,14 @@ macro_rules! try_merge_hashmap {
 //         doesn't allow to export `macro_rules!` macros from a `proc-macro` crate type currently,
 //         and so we cannot move the definition into a sub-module and use the `#[macro_export]`
 //         attribute.
-/// Attempts to merge a [`HashSet`] `$field` of a `$self` struct with the same `$field` of
-/// `$another` struct. If some [`HashSet`] entries are duplicated, then throws a duplication error
+/// Attempts to merge an [`IndexSet`] `$field` of a `$self` struct with the same `$field` of
+/// `$another` struct. If some [`IndexSet`] entries are duplicated, then throws a duplication error
 /// with a [`Span`] related to the `$another` struct (a later one).
 ///
 /// The type of [`Span`] may be explicitly specified as one of the [`SpanContainer`] methods.
 /// By default, [`SpanContainer::span_ident`] is used.
 ///
-/// [`HashSet`]: std::collections::HashSet
+/// [`IndexSet`]: indexmap::IndexSet
 /// [`Span`]: proc_macro2::Span
 /// [`SpanContainer`]: crate::common::SpanContainer
 /// [`SpanContainer::span_ident`]: crate::common::SpanContainer::span_ident

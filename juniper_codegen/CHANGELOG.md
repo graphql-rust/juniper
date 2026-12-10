@@ -12,7 +12,12 @@ All user visible changes to `juniper_codegen` crate will be documented in this f
 
 - Marked the fields without an `async` resolver as synchronous in the metadata of `#[graphql_object]` and `#[derive(GraphQLObject)]` types. ([#1419])
 
+### Fixed
+
+- Non-deterministic macro expansion: implementers, interfaces and external union resolvers were emitted in `HashSet`/`HashMap` iteration order, which differs between compiler invocations and defeats incremental compilation. They're now emitted in declaration order. This affects `#[graphql_interface]`, `#[derive(GraphQLInterface)]`, `#[graphql_object]`, `#[derive(GraphQLObject)]`, `#[graphql_union]` and `#[derive(GraphQLUnion)]`. ([#1430])
+
 [#1419]: /../../pull/1419
+[#1430]: /../../pull/1430
 
 
 
