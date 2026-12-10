@@ -60,6 +60,10 @@ where
         (**self).resolve_field(info, field, args, executor)
     }
 
+    fn concrete_type_name(&self, context: &Self::Context, info: &Self::TypeInfo) -> String {
+        (**self).concrete_type_name(context, info)
+    }
+
     fn resolve(
         &self,
         info: &Self::TypeInfo,
@@ -77,6 +81,26 @@ where
     T::Context: Sync,
     S: ScalarValue + Send + Sync,
 {
+    fn resolve_field_async<'b>(
+        &'b self,
+        info: &'b Self::TypeInfo,
+        field_name: &'b str,
+        arguments: Arguments<'b, S>,
+        executor: Executor<'b, 'b, Self::Context, S>,
+    ) -> BoxFuture<'b, ExecutionResult<S>> {
+        (**self).resolve_field_async(info, field_name, arguments, executor)
+    }
+
+    fn resolve_into_type_async<'a>(
+        &'a self,
+        info: &'a Self::TypeInfo,
+        type_name: &str,
+        selection_set: Option<&'a [Selection<'a, S>]>,
+        executor: &'a Executor<'a, 'a, Self::Context, S>,
+    ) -> BoxFuture<'a, ExecutionResult<S>> {
+        (**self).resolve_into_type_async(info, type_name, selection_set, executor)
+    }
+
     fn resolve_async<'a>(
         &'a self,
         info: &'a Self::TypeInfo,
@@ -175,6 +199,10 @@ where
         (**self).resolve_field(info, field, args, executor)
     }
 
+    fn concrete_type_name(&self, context: &Self::Context, info: &Self::TypeInfo) -> String {
+        (**self).concrete_type_name(context, info)
+    }
+
     fn resolve(
         &self,
         info: &Self::TypeInfo,
@@ -200,6 +228,16 @@ where
         executor: Executor<'b, 'b, Self::Context, S>,
     ) -> BoxFuture<'b, ExecutionResult<S>> {
         (**self).resolve_field_async(info, field_name, arguments, executor)
+    }
+
+    fn resolve_into_type_async<'a>(
+        &'a self,
+        info: &'a Self::TypeInfo,
+        type_name: &str,
+        selection_set: Option<&'a [Selection<'a, S>]>,
+        executor: &'a Executor<'a, 'a, Self::Context, S>,
+    ) -> BoxFuture<'a, ExecutionResult<S>> {
+        (**self).resolve_into_type_async(info, type_name, selection_set, executor)
     }
 
     fn resolve_async<'a>(
@@ -276,6 +314,10 @@ where
         (**self).resolve_field(info, field, args, executor)
     }
 
+    fn concrete_type_name(&self, context: &Self::Context, info: &Self::TypeInfo) -> String {
+        (**self).concrete_type_name(context, info)
+    }
+
     fn resolve(
         &self,
         info: &Self::TypeInfo,
@@ -293,6 +335,26 @@ where
     T::Context: Sync,
     S: ScalarValue + Send + Sync,
 {
+    fn resolve_field_async<'b>(
+        &'b self,
+        info: &'b Self::TypeInfo,
+        field_name: &'b str,
+        arguments: Arguments<'b, S>,
+        executor: Executor<'b, 'b, Self::Context, S>,
+    ) -> BoxFuture<'b, ExecutionResult<S>> {
+        (**self).resolve_field_async(info, field_name, arguments, executor)
+    }
+
+    fn resolve_into_type_async<'a>(
+        &'a self,
+        info: &'a Self::TypeInfo,
+        type_name: &str,
+        selection_set: Option<&'a [Selection<'a, S>]>,
+        executor: &'a Executor<'a, 'a, Self::Context, S>,
+    ) -> BoxFuture<'a, ExecutionResult<S>> {
+        (**self).resolve_into_type_async(info, type_name, selection_set, executor)
+    }
+
     fn resolve_async<'a>(
         &'a self,
         info: &'a Self::TypeInfo,
