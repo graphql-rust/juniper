@@ -5,8 +5,7 @@
 pub mod attr;
 pub mod derive;
 
-use std::collections::HashMap;
-
+use indexmap::IndexMap;
 use proc_macro2::TokenStream;
 use quote::{ToTokens, format_ident, quote};
 use syn::{
@@ -27,7 +26,7 @@ use crate::common::{
 };
 
 /// Helper alias for the type of [`Attr::external_resolvers`] field.
-type AttrResolvers = HashMap<syn::Type, SpanContainer<syn::ExprPath>>;
+type AttrResolvers = IndexMap<syn::Type, SpanContainer<syn::ExprPath>>;
 
 /// Available arguments behind `#[graphql]` (or `#[graphql_union]`) attribute
 /// when generating code for [GraphQL union][1] type.

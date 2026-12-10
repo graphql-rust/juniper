@@ -5,8 +5,9 @@
 pub mod attr;
 pub mod derive;
 
-use std::{any::TypeId, collections::HashSet, marker::PhantomData};
+use std::{any::TypeId, marker::PhantomData};
 
+use indexmap::IndexSet;
 use proc_macro2::TokenStream;
 use quote::{ToTokens, format_ident, quote};
 use syn::{
@@ -76,7 +77,7 @@ pub(crate) struct Attr {
     ///
     /// [1]: https://spec.graphql.org/October2021#sec-Objects
     /// [2]: https://spec.graphql.org/October2021#sec-Interfaces
-    pub(crate) interfaces: HashSet<SpanContainer<syn::Type>>,
+    pub(crate) interfaces: IndexSet<SpanContainer<syn::Type>>,
 
     /// Explicitly specified [`rename::Policy`] for all fields of this
     /// [GraphQL object][1] type.
@@ -250,7 +251,7 @@ pub(crate) struct Definition<Operation: ?Sized> {
     ///
     /// [1]: https://spec.graphql.org/October2021#sec-Objects
     /// [2]: https://spec.graphql.org/October2021#sec-Interfaces
-    pub(crate) interfaces: HashSet<syn::Type>,
+    pub(crate) interfaces: IndexSet<syn::Type>,
 
     /// [GraphQL operation][1] this [`Definition`] should generate code for.
     ///
