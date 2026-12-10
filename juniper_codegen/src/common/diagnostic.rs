@@ -1,6 +1,8 @@
 use derive_more::with_trait::Display;
 use proc_macro2::Span;
 
+#[cfg(test)]
+pub(crate) use self::polyfill::test_entry_point;
 pub(crate) use self::polyfill::{
     Diagnostic, ResultExt, abort_if_dirty, emit_error, entry_point, entry_point_with_preserved_body,
 };
@@ -297,6 +299,23 @@ mod polyfill {
                 _ => resume_unwind(boxed),
             },
         }
+    }
+
+    /// Runs the provided closure as if it was invoked inside an [`entry_point()`], asserting that
+    /// it hasn't emitted any [`Diagnostic`]s.
+    ///
+    /// Allows unit testing of macro expansion code using the [`Diagnostic`] API.
+    #[cfg(test)]
+    pub(crate) fn test_entry_point<R>(f: impl FnOnce() -> R) -> R {
+        ENTERED_ENTRY_POINT.with(|flag| flag.set(flag.get() + 1));
+        let out = f();
+        ENTERED_ENTRY_POINT.with(|flag| flag.set(flag.get() - 1));
+        let errs = ERR_STORAGE.with(|s| s.replace(Vec::new()));
+        assert!(
+            errs.is_empty(),
+            "macro expansion emitted diagnostics: {errs:?}"
+        );
+        out
     }
 
     fn check_correctness() {

@@ -248,3 +248,34 @@ fn err_no_sync_resolvers<T, S: Spanned>(span: &S) -> Option<T> {
         .emit();
     None
 }
+
+#[cfg(test)]
+mod tests {
+    use quote::quote;
+
+    use crate::common::diagnostic::test_entry_point;
+
+    use super::expand;
+
+    #[test]
+    fn expansion_is_deterministic() {
+        let expand_once = || {
+            test_entry_point(|| {
+                expand(
+                    quote! { impl = [Node, Entity, Named, Aged, Tagged, Owned, Dated, Ranked] },
+                    quote! {
+                        impl Human {
+                            fn id(&self) -> &str { "" }
+                        }
+                    },
+                )
+                .unwrap()
+                .to_string()
+            })
+        };
+        let expected = expand_once();
+        for _ in 0..10 {
+            assert_eq!(expand_once(), expected);
+        }
+    }
+}

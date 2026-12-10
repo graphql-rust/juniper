@@ -225,3 +225,39 @@ fn expand_struct(ast: syn::DeriveInput) -> syn::Result<Definition> {
         variants,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use quote::quote;
+
+    use crate::common::diagnostic::test_entry_point;
+
+    use super::expand;
+
+    #[test]
+    fn expansion_is_deterministic() {
+        let expand_once = || {
+            test_entry_point(|| {
+                expand(quote! {
+                    #[graphql(
+                        on Human = Character::as_human,
+                        on Droid = Character::as_droid,
+                        on Ewok = Character::as_ewok,
+                        on Jedi = Character::as_jedi,
+                        on Sith = Character::as_sith,
+                        on Wookiee = Character::as_wookiee,
+                        on Hobbit = Character::as_hobbit,
+                        on Elf = Character::as_elf,
+                    )]
+                    struct Character;
+                })
+                .unwrap()
+                .to_string()
+            })
+        };
+        let expected = expand_once();
+        for _ in 0..10 {
+            assert_eq!(expand_once(), expected);
+        }
+    }
+}
