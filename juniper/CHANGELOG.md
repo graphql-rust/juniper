@@ -34,6 +34,7 @@ All user visible changes to `juniper` crate will be documented in this file. Thi
 - Made the `GraphQLValue` and `GraphQLValueAsync` implementations for `&T`, `Box<T>`, and `Arc<T>` forward all methods to `T`, including `concrete_type_name()`, `resolve_field_async()`, and `resolve_into_type_async()`. ([#TODO])
 - Reduced the code that the compiler generates for every GraphQL type, so schemas compile faster: ([#TODO])
     - The executor resolves the selection sets of objects through trait objects.
+    - The executor collects the items of lists without depending on the item type.
 
 ### Fixed
 

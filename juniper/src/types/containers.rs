@@ -8,6 +8,7 @@ use arcstr::ArcStr;
 use futures::stream::{FuturesUnordered, StreamExt as _};
 
 use crate::{
+    BoxFuture,
     ast::{FromInputValue, InputValue, Selection, ToInputValue},
     executor::{ExecutionResult, Executor, FieldError, IntoFieldError, Registry},
     schema::meta::MetaType,
@@ -521,22 +522,41 @@ where
 fn resolve_into_list<'t, S, T, I>(
     executor: &Executor<T::Context, S>,
     info: &T::TypeInfo,
-    iter: I,
+    mut iter: I,
 ) -> ExecutionResult<S>
 where
     S: ScalarValue,
     I: Iterator<Item = &'t T> + ExactSizeIterator,
     T: GraphQLValue<S> + ?Sized + 't,
 {
+    let len = iter.len();
+    resolve_values_into_list(executor, len, &mut || {
+        iter.next().map(|o| executor.resolve(info, o))
+    })
+}
+
+/// Collects the values of the `len` items of a list.
+///
+/// The `next_value` function resolves the next item, so this function does not depend on the type
+/// of the items. The compiler instantiates it once per context and scalar value type, and not once
+/// per list type.
+fn resolve_values_into_list<CtxT, S>(
+    executor: &Executor<CtxT, S>,
+    len: usize,
+    next_value: &mut dyn FnMut() -> Option<ExecutionResult<S>>,
+) -> ExecutionResult<S>
+where
+    S: ScalarValue,
+{
     let stop_on_null = executor
         .current_type()
         .list_contents()
         .expect("Current type is not a list type")
         .is_non_null();
-    let mut result = Vec::with_capacity(iter.len());
+    let mut result = Vec::with_capacity(len);
 
-    for o in iter {
-        let val = executor.resolve(info, o)?;
+    while let Some(val) = next_value() {
+        let val = val?;
         if stop_on_null && val.is_null() {
             return Ok(val);
         } else {
@@ -547,20 +567,40 @@ where
     Ok(Value::list(result))
 }
 
-/// Resolves the `items` of a list into a list value.
-///
-/// The future of each item is polled once when it is created. Most items complete at that point.
-/// The items that are still pending then complete concurrently.
 async fn resolve_into_list_async<'a, 't, S, T, I>(
     executor: &'a Executor<'a, 'a, T::Context, S>,
     info: &'a T::TypeInfo,
-    items: I,
+    mut items: I,
 ) -> ExecutionResult<S>
 where
-    I: Iterator<Item = &'t T> + ExactSizeIterator,
+    I: Iterator<Item = &'t T> + ExactSizeIterator + Send,
     T: GraphQLValueAsync<S> + ?Sized + 't,
     T::TypeInfo: Sync,
     T::Context: Sync,
+    S: ScalarValue + Send + Sync,
+    't: 'a,
+{
+    let len = items.len();
+    let mut next_future = || {
+        items
+            .next()
+            .map(|item| item.resolve_async(info, executor.current_selection_set(), executor))
+    };
+    resolve_futures_into_list(executor, len, &mut next_future).await
+}
+
+/// Collects the values of the `len` items of a list.
+///
+/// The `next_future` function returns the future of the next item, so this function does not
+/// depend on the type of the items. The compiler instantiates it once per context and scalar value
+/// type, and not once per list type.
+async fn resolve_futures_into_list<'a, CtxT, S>(
+    executor: &'a Executor<'a, 'a, CtxT, S>,
+    len: usize,
+    next_future: &mut (dyn FnMut() -> Option<BoxFuture<'a, ExecutionResult<S>>> + Send),
+) -> ExecutionResult<S>
+where
+    CtxT: Sync,
     S: ScalarValue + Send + Sync,
 {
     let stop_on_null = executor
@@ -575,11 +615,10 @@ where
         })
     };
 
-    let mut values = Vec::with_capacity(items.len());
+    let mut values = Vec::with_capacity(len);
     let mut pending = FuturesUnordered::new();
     let mut has_null_item = false;
-    for item in items {
-        let mut future = item.resolve_async(info, executor.current_selection_set(), executor);
+    while let Some(mut future) = next_future() {
         match poll_once(&mut future).await {
             Poll::Ready(result) => {
                 let value = value_or_null(result);
