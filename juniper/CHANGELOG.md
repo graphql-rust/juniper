@@ -32,6 +32,8 @@ All user visible changes to `juniper` crate will be documented in this file. Thi
 - Asynchronous execution resolves a field without futures if the resolver of the field and all resolvers below it are synchronous. The macros mark all fields without an `async` resolver as synchronous. ([#1419])
 - Sped up execution. On the operations of the `juniper_benchmarks` crate, synchronous execution takes 17 to 69% less time than in 0.18.0, and asynchronous execution takes 20 to 87% less time. ([#1415], [#1416], [#1417], [#1418], [#1419])
 - Made the `GraphQLValue` and `GraphQLValueAsync` implementations for `&T`, `Box<T>`, and `Arc<T>` forward all methods to `T`, including `concrete_type_name()`, `resolve_field_async()`, and `resolve_into_type_async()`. ([#TODO])
+- Reduced the code that the compiler generates for every GraphQL type, so schemas compile faster: ([#TODO])
+    - The executor resolves the selection sets of objects through trait objects.
 
 ### Fixed
 
