@@ -1113,21 +1113,11 @@ impl Definition {
     fn impl_async_field_tokens(&self) -> TokenStream {
         let ty = &self.enum_alias_ident;
         let scalar = &self.scalar;
-        let const_scalar = self.scalar.default_ty();
 
         let generics = self.impl_generics(true);
         let (impl_generics, _, where_clause) = generics.split_for_impl();
         let (_, ty_generics, _) = self.generics.split_for_impl();
 
-        let const_implemented_for = self
-            .implemented_for
-            .iter()
-            .cloned()
-            .map(|mut impl_for| {
-                generics.replace_type_path_with_defaults(&mut impl_for);
-                impl_for
-            })
-            .collect::<Vec<_>>();
         let implemented_for_idents = self
             .implemented_for
             .iter()
@@ -1140,8 +1130,6 @@ impl Definition {
                 let field_name = &field.name;
                 let mut return_ty = field.ty.clone();
                 generics.replace_type_with_defaults(&mut return_ty);
-
-                let ty_const_generics = self.const_trait_generics();
 
                 let unreachable_arm = (self.implemented_for.is_empty()
                     || !self.generics.params.is_empty())
@@ -1163,14 +1151,10 @@ impl Definition {
                             executor: ::juniper::Executor<'b, 'b, Self::Context, #scalar>,
                         ) -> ::juniper::BoxFuture<'b, ::juniper::ExecutionResult<#scalar>> {
                             match self {
+                                // Fields are already checked by `assert_field!` in the
+                                // `Field` implementation, so there's no need to generate
+                                // these checks a second time.
                                 #( #ty::#implemented_for_idents(v) => {
-                                    ::juniper::assert_field!(
-                                        #ty #ty_const_generics,
-                                        #const_implemented_for,
-                                        #const_scalar,
-                                        #field_name,
-                                    );
-
                                     <_ as ::juniper::macros::reflect::AsyncField<
                                         #scalar,
                                         { ::juniper::macros::reflect::fnv1a128(#field_name) },
