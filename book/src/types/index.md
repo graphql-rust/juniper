@@ -8,7 +8,7 @@ Most of the work in working with [Juniper] consists of mapping the [GraphQL type
 Find out more in the individual chapters below:
 - [Objects](objects/index.md)
     - [Complex fields](objects/complex_fields.md)
-    - [Context](objects/Context.md)
+    - [Context](objects/context.md)
     - [Error handling](objects/error/index.md)
         - [Field errors](objects/error/field.md)
         - [Schema errors](objects/error/schema.md)
