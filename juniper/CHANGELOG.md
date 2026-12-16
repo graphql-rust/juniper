@@ -35,6 +35,7 @@ All user visible changes to `juniper` crate will be documented in this file. Thi
 ### Fixed
 
 - Incorrect order of a `__typename` field after a pending field in asynchronous execution. ([#1418])
+- Lexer accepting integer and float literals with leading zeros, like `01` or `-007`. ([#1435])
 
 [#1415]: /../../pull/1415
 [#1416]: /../../pull/1416
@@ -42,6 +43,7 @@ All user visible changes to `juniper` crate will be documented in this file. Thi
 [#1418]: /../../pull/1418
 [#1419]: /../../pull/1419
 [#1420]: /../../pull/1420
+[#1435]: /../../pull/1435
 
 
 
