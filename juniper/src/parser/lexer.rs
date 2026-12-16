@@ -536,15 +536,21 @@ impl<'a> Lexer<'a> {
         let mut last_idx = start_idx;
         let mut last_char = '1';
         let mut is_float = false;
+        let mut digits = 0;
+        let mut leading_zero = false;
 
         let mut end_idx = loop {
             if let Some((idx, ch)) = self.peek_char() {
                 if ch.is_ascii_digit() || (ch == '-' && last_idx == start_idx) {
-                    if ch == '0' && last_char == '0' && last_idx == start_idx {
-                        return Err(Spanning::zero_width(
-                            &self.position,
-                            LexerError::UnexpectedCharacter('0'),
-                        ));
+                    if ch.is_ascii_digit() {
+                        if leading_zero {
+                            return Err(Spanning::zero_width(
+                                &self.position,
+                                LexerError::UnexpectedCharacter(ch),
+                            ));
+                        }
+                        leading_zero = digits == 0 && ch == '0';
+                        digits += 1;
                     }
                     self.next_char();
                     last_char = ch;
@@ -1635,6 +1641,30 @@ mod test {
             Spanning::zero_width(
                 &SourcePosition::new(1, 0, 1),
                 LexerError::UnexpectedCharacter('0'),
+            )
+        );
+
+        assert_eq!(
+            tokenize_error("01"),
+            Spanning::zero_width(
+                &SourcePosition::new(1, 0, 1),
+                LexerError::UnexpectedCharacter('1'),
+            )
+        );
+
+        assert_eq!(
+            tokenize_error("-007"),
+            Spanning::zero_width(
+                &SourcePosition::new(2, 0, 2),
+                LexerError::UnexpectedCharacter('0'),
+            )
+        );
+
+        assert_eq!(
+            tokenize_error("01.5"),
+            Spanning::zero_width(
+                &SourcePosition::new(1, 0, 1),
+                LexerError::UnexpectedCharacter('1'),
             )
         );
 
