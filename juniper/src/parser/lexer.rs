@@ -594,15 +594,20 @@ impl<'a> Lexer<'a> {
                 is_float = true;
                 self.next_char();
                 let mut last_idx = start_idx;
+                let mut exponent_digits = 0;
 
                 end_idx = loop {
                     if let Some((idx, ch)) = self.peek_char() {
                         if ch.is_ascii_digit()
                             || (last_idx == start_idx && (ch == '-' || ch == '+'))
                         {
+                            if ch.is_ascii_digit() {
+                                exponent_digits += 1;
+                            }
                             self.next_char();
-                        } else if last_idx == start_idx {
-                            // 1e is not a valid floating point number
+                        } else if exponent_digits == 0 {
+                            // 1e and 1e+ are not valid floating point numbers:
+                            // the exponent needs at least one digit.
                             return Err(Spanning::zero_width(
                                 &self.position,
                                 LexerError::UnexpectedCharacter(ch),
@@ -611,8 +616,8 @@ impl<'a> Lexer<'a> {
                             break idx;
                         }
                         last_idx = idx;
-                    } else if last_idx == start_idx {
-                        // 1e is not a valid floting point number
+                    } else if exponent_digits == 0 {
+                        // 1e and 1e+ are not valid floating point numbers.
                         return Err(Spanning::zero_width(
                             &self.position,
                             LexerError::UnexpectedEndOfFile,
@@ -1690,6 +1695,31 @@ mod test {
             tokenize_error("1.0eA"),
             Spanning::zero_width(
                 &SourcePosition::new(4, 0, 4),
+                LexerError::UnexpectedCharacter('A'),
+            )
+        );
+
+        // An exponent sign must be followed by at least one digit.
+        assert_eq!(
+            tokenize_error("1.0e+"),
+            Spanning::zero_width(
+                &SourcePosition::new(5, 0, 5),
+                LexerError::UnexpectedEndOfFile,
+            )
+        );
+
+        assert_eq!(
+            tokenize_error("1e-"),
+            Spanning::zero_width(
+                &SourcePosition::new(3, 0, 3),
+                LexerError::UnexpectedEndOfFile,
+            )
+        );
+
+        assert_eq!(
+            tokenize_error("1.0e+A"),
+            Spanning::zero_width(
+                &SourcePosition::new(5, 0, 5),
                 LexerError::UnexpectedCharacter('A'),
             )
         );

@@ -35,6 +35,7 @@ All user visible changes to `juniper` crate will be documented in this file. Thi
 ### Fixed
 
 - Incorrect order of a `__typename` field after a pending field in asynchronous execution. ([#1418])
+- Lexer accepting float literals with a signed exponent but no exponent digits, like `1e+` or `1.0e-`.
 
 [#1415]: /../../pull/1415
 [#1416]: /../../pull/1416
