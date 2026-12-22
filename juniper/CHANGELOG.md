@@ -35,7 +35,7 @@ All user visible changes to `juniper` crate will be documented in this file. Thi
 ### Fixed
 
 - Incorrect order of a `__typename` field after a pending field in asynchronous execution. ([#1418])
-- Block strings with no indent keep their leading and trailing blank lines, and a lone `\\r` is not treated as a line break. ([#1439])
+- Block strings with no indent keep their leading and trailing blank lines, and a lone `\r` is not treated as a line break. ([#1439])
 
 [#1415]: /../../pull/1415
 [#1416]: /../../pull/1416
