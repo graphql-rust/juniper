@@ -406,11 +406,11 @@ impl<'a> StringLiteral<'a> {
 
                 let unquoted = &lit[3..lit.len() - 3];
 
-                let (mut indent, mut total_lines) = (usize::MAX, 0);
-                let (mut first_text_line, mut last_text_line) = (None, 0);
-                for (n, line) in unquoted.lines().enumerate() {
-                    total_lines += 1;
+                let lines = || unquoted.split("\r\n").flat_map(|l| l.split(['\n', '\r']));
 
+                let mut indent = usize::MAX;
+                let (mut first_text_line, mut last_text_line) = (None, 0);
+                for (n, line) in lines().enumerate() {
                     let trimmed = line.trim_start();
                     if trimmed.is_empty() {
                         continue;
@@ -427,13 +427,12 @@ impl<'a> StringLiteral<'a> {
                 let Some(first_text_line) = first_text_line else {
                     return Ok("".into()); // no text, only whitespaces
                 };
-                if (indent == 0 || total_lines == 1) && !unquoted.contains(r#"\""""#) {
+                if !unquoted.contains(['\n', '\r']) && !unquoted.contains(r#"\""""#) {
                     return Ok(unquoted.into()); // nothing to dedent or unescape
                 }
 
                 let mut unescaped = String::with_capacity(unquoted.len());
-                let mut lines = unquoted
-                    .lines()
+                let mut lines = lines()
                     .enumerate()
                     .skip(first_text_line)
                     .take(last_text_line - first_text_line + 1)
@@ -687,6 +686,16 @@ mod string_literal_tests {
     Yours,
       GraphQL.   """"#,
                 "Hello,\n  World!\n\nYours,\n  GraphQL.   ",
+            ),
+            ("\"\"\"\nno indent\n\"\"\"", "no indent"),
+            ("\"\"\"trailing newline\n\"\"\"", "trailing newline"),
+            (
+                "\"\"\"\r    carriage\r      return\r\"\"\"",
+                "carriage\n  return",
+            ),
+            (
+                "\"\"\"lone\rcarriage\r\nreturn\"\"\"",
+                "lone\ncarriage\nreturn",
             ),
         ] {
             let res = StringLiteral::Block(input).parse();
