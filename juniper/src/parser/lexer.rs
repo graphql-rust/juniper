@@ -408,14 +408,20 @@ impl<'a> Lexer<'a> {
                 ));
             }
         }
-        let (mut quotes, mut escaped) = (0, false);
+        let mut quotes = 0;
         while let Some((idx, ch)) = self.next_char() {
             // BlockStringCharacter ::
             //     SourceCharacter but not """ or \"""
             //     \"""
             match ch {
-                '\\' => (quotes, escaped) = (0, true),
-                '"' if escaped => (quotes, escaped) = (0, false),
+                '\\' => {
+                    quotes = 0;
+                    if (0..3).all(|n| matches!(self.iterator.peek_nth(n), Some((_, '"')))) {
+                        for _ in 0..3 {
+                            _ = self.next_char();
+                        }
+                    }
+                }
                 '"' if quotes < 2 => quotes += 1,
                 '"' if quotes == 2 => {
                     return Ok(Spanning::start_end(
@@ -426,7 +432,7 @@ impl<'a> Lexer<'a> {
                         ))),
                     ));
                 }
-                _ => (quotes, escaped) = (0, false),
+                _ => quotes = 0,
             }
         }
 
@@ -1386,6 +1392,14 @@ mod test {
             ),
         );
         assert_eq!(
+            tokenize_single(r#""""\""""quote""""#),
+            Spanning::start_end(
+                &SourcePosition::new(0, 0, 0),
+                &SourcePosition::new(16, 0, 16),
+                Token::Scalar(ScalarToken::String(Block(r#""""\""""quote""""#))),
+            ),
+        );
+        assert_eq!(
             tokenize_single(r#""""multi\nline""""#),
             Spanning::start_end(
                 &SourcePosition::new(0, 0, 0),
@@ -1470,6 +1484,13 @@ mod test {
             tokenize_error(r#"""""""#),
             Spanning::zero_width(
                 &SourcePosition::new(5, 0, 5),
+                LexerError::UnterminatedBlockString,
+            ),
+        );
+        assert_eq!(
+            tokenize_error(r#""""escaped end \"""""#),
+            Spanning::zero_width(
+                &SourcePosition::new(20, 0, 20),
                 LexerError::UnterminatedBlockString,
             ),
         );
